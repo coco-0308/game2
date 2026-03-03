@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>Genshin Mini Clone</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #222; font-family: 'Helvetica', sans-serif; }
+        #game-container { position: relative; width: 100vw; height: 100vh; background: linear-gradient(#87CEEB, #228B22); }
+        
+        /* プレイヤー */
+        #player {
+            position: absolute; width: 40px; height: 40px;
+            border-radius: 50%; transition: background 0.2s;
+            box-shadow: 0 0 15px rgba(255,255,255,0.5);
+            z-index: 10;
+        }
+
+        /* 敵 */
+        .enemy {
+            position: absolute; width: 50px; height: 50px;
+            background: #444; border-radius: 8px;
+            display: flex; justify-content: center; align-items: center;
+            color: white; font-weight: bold; font-size: 12px;
+        }
+
+        /* UI */
+        #ui-layer {
+            position: absolute; top: 20px; left: 20px; color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5); pointer-events: none;
+        }
+        .hp-bar { width: 200px; height: 10px; background: #333; border: 2px solid #fff; border-radius: 5px; }
+        #hp-fill { width: 100%; height: 100%; background: #55ff55; transition: 0.3s; }
+        
+        #stamina-bar { width: 150px; height: 6px; background: rgba(0,0,0,0.5); margin-top: 10px; border-radius: 3px; }
+        #stamina-fill { width: 100%; height: 100%; background: #ffeb3b; }
+
+        #char-info { margin-top: 20px; font-size: 20px; font-weight: bold; }
+        .instructions { position: absolute; bottom: 20px; left: 20px; color: white; font-size: 14px; background: rgba(0,0,0,0.3); padding: 10px; }
+        
+        /* エフェクト */
+        .damage-pop { position: absolute; color: white; font-weight: bold; pointer-events: none; animation: floatUp 0.8s forwards; }
+        @keyframes floatUp { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-50px); opacity: 0; } }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="player"></div>
+    
+    <div id="ui-layer">
+        <div>HP</div>
+        <div class="hp-bar"><div id="hp-fill"></div></div>
+        <div id="stamina-bar"><div id="stamina-fill"></div></div>
+        <div id="char-info">Character: <span id="char-name">FIRE</span></div>
+        <div id="score">Enemies Defeated: 0</div>
+    </div>
+
+    <div class="instructions">
+        WASD: 移動 | 左クリック: 攻撃 | 1, 2: キャラ切替 | Shift: ダッシュ<br>
+        <span style="color: #ff4444;">炎</span> + <span style="color: #4444ff;">水</span> = <strong>蒸発 (ダメージ2倍!)</strong>
+    </div>
+</div>
+
+<script>
+    const playerEl = document.getElementById('player');
+    const hpFill = document.getElementById('hp-fill');
+    const staminaFill = document.getElementById('stamina-fill');
+    const charNameEl = document.getElementById('char-name');
+    const container = document.getElementById('game-container');
+
+    // ゲーム状態
+    const game = {
+        width: window.innerWidth,
+        height: window.innerHeight,
+        player: { x: 100, y: 100, hp: 100, stamina: 100, speed: 5, type: 'fire', color: '#ff4444' },
+        keys: {},
+        enemies: [],
+        score: 0,
+        lastAttack: 0
+    };
+
+    // 初期化
+    function init() {
+        updateCharUI();
+        spawnEnemy();
+        setInterval(spawnEnemy, 3000);
+        requestAnimationFrame(gameLoop);
+    }
+
+    // キー入力検知
+    window.addEventListener('keydown', e => game.keys[e.key.toLowerCase()] = true);
+    window.addEventListener('keyup', e => game.keys[e.key.toLowerCase()] = false);
+    
+    // キャラ切り替え
+    window.addEventListener('keypress', e => {
+        if (e.key === '1') { game.player.type = 'fire'; game.player.color = '#ff4444'; }
+        if (e.key === '2') { game.player.type = 'water'; game.player.color = '#4444ff'; }
+        updateCharUI();
+    });
+
+    // 攻撃
+    window.addEventListener('mousedown', e => {
+        const now = Date.now();
+        if (now - game.lastAttack < 300) return; // クールタイム
+        game.lastAttack = now;
+        performAttack();
+    });
+
+    function updateCharUI() {
+        charNameEl.textContent = game.player.type.toUpperCase();
+        charNameEl.style.color = game.player.color;
+        playerEl.style.backgroundColor = game.player.color;
+    }
+
+    function spawnEnemy() {
+        const enemy = {
+            id: Date.now(),
+            x: Math.random() * (game.width - 50),
+            y: Math.random() * (game.height - 50),
+            hp: 50,
+            status: 'none', // 元素付着状態
+            el: document.createElement('div')
+        };
+        enemy.el.className = 'enemy';
+        enemy.el.innerText = 'SLIME';
+        container.appendChild(enemy.el);
+        game.enemies.push(enemy);
+    }
+
+    function performAttack() {
+        game.enemies.forEach(en => {
+            const dx = (game.player.x + 20) - (en.x + 25);
+            const dy = (game.player.y + 20) - (en.y + 25);
+            const dist = Math.sqrt(dx*dx + dy*dy);
+
+            if (dist < 100) { // 射程範囲内
+                let damage = 10;
+                let reaction = false;
+
+                // 元素反応ロジック
+                if (game.player.type === 'fire' && en.status === 'water') {
+                    damage *= 2; // 蒸発
+                    reaction = true;
+                    en.status = 'none';
+                } else if (game.player.type === 'water' && en.status === 'fire') {
+                    damage *= 2; // 蒸発
+                    reaction = true;
+                    en.status = 'none';
+                } else {
+                    en.status = game.player.type;
+                }
+
+                en.hp -= damage;
+                showDamage(en.x, en.y, damage, reaction);
+                
+                // 敵の見た目を更新
+                en.el.style.border = en.status === 'fire' ? '3px solid red' : (en.status === 'water' ? '3px solid blue' : 'none');
+            }
+        });
+    }
+
+    function showDamage(x, y, dmg, isReaction) {
+        const div = document.createElement('div');
+        div.className = 'damage-pop';
+        div.style.left = x + 'px';
+        div.style.top = y + 'px';
+        div.style.fontSize = isReaction ? '24px' : '18px';
+        div.style.color = isReaction ? '#ffeb3b' : 'white';
+        div.textContent = dmg + (isReaction ? '蒸発!' : '');
+        container.appendChild(div);
+        setTimeout(() => div.remove(), 800);
+    }
+
+    function gameLoop() {
+        // 移動ロジック
+        let currentSpeed = game.player.speed;
+        if (game.keys['shift'] && game.player.stamina > 0) {
+            currentSpeed *= 2;
+            game.player.stamina -= 1;
+        } else if (game.player.stamina < 100) {
+            game.player.stamina += 0.5;
+        }
+
+        if (game.keys['w']) game.player.y -= currentSpeed;
+        if (game.keys['s']) game.player.y += currentSpeed;
+        if (game.keys['a']) game.player.x -= currentSpeed;
+        if (game.keys['d']) game.player.x += currentSpeed;
+
+        // 描画更新
+        playerEl.style.transform = `translate(${game.player.x}px, ${game.player.y}px)`;
+        staminaFill.style.width = game.player.stamina + '%';
+
+        // 敵の処理
+        game.enemies = game.enemies.filter(en => {
+            if (en.hp <= 0) {
+                en.el.remove();
+                game.score++;
+                document.getElementById('score').innerText = `Enemies Defeated: ${game.score}`;
+                return false;
+            }
+            en.el.style.transform = `translate(${en.x}px, ${en.y}px)`;
+            return true;
+        });
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    init();
+</script>
+
+</body>
+</html>
+
+```
+
+---
+
