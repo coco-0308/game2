@@ -2,210 +2,270 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <title>Genshin Mini Clone</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WORD DASH - English Speedrun</title>
     <style>
-        body { margin: 0; overflow: hidden; background: #222; font-family: 'Helvetica', sans-serif; }
-        #game-container { position: relative; width: 100vw; height: 100vh; background: linear-gradient(#87CEEB, #228B22); }
-        
-        /* プレイヤー */
-        #player {
-            position: absolute; width: 40px; height: 40px;
-            border-radius: 50%; transition: background 0.2s;
-            box-shadow: 0 0 15px rgba(255,255,255,0.5);
-            z-index: 10;
+        :root {
+            --primary: #00f2fe;
+            --secondary: #4facfe;
+            --accent: #f093fb;
+            --bg: #1a1a2e;
+            --text: #ffffff;
         }
 
-        /* 敵 */
-        .enemy {
-            position: absolute; width: 50px; height: 50px;
-            background: #444; border-radius: 8px;
-            display: flex; justify-content: center; align-items: center;
-            color: white; font-weight: bold; font-size: 12px;
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            transition: background 0.3s ease;
         }
 
-        /* UI */
-        #ui-layer {
-            position: absolute; top: 20px; left: 20px; color: white;
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.5); pointer-events: none;
+        #game-container {
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 20px;
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
         }
-        .hp-bar { width: 200px; height: 10px; background: #333; border: 2px solid #fff; border-radius: 5px; }
-        #hp-fill { width: 100%; height: 100%; background: #55ff55; transition: 0.3s; }
-        
-        #stamina-bar { width: 150px; height: 6px; background: rgba(0,0,0,0.5); margin-top: 10px; border-radius: 3px; }
-        #stamina-fill { width: 100%; height: 100%; background: #ffeb3b; }
 
-        #char-info { margin-top: 20px; font-size: 20px; font-weight: bold; }
-        .instructions { position: absolute; bottom: 20px; left: 20px; color: white; font-size: 14px; background: rgba(0,0,0,0.3); padding: 10px; }
+        /* ヘッダー情報 */
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        #timer { color: var(--primary); }
+        #combo-display { color: var(--accent); opacity: 0; transition: 0.2s; }
+
+        /* 問題表示 */
+        #word-display {
+            font-size: 2.5rem;
+            margin: 30px 0;
+            font-weight: 800;
+            text-shadow: 0 0 10px var(--primary);
+            min-height: 60px;
+        }
+
+        /* 選択肢ボタン */
+        .choices {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        button {
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 15px 10px;
+            font-size: 1rem;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.1s;
+            outline: none;
+        }
+
+        button:active {
+            transform: scale(0.95);
+            background: var(--secondary);
+        }
+
+        /* リザルト画面 */
+        .hidden { display: none !important; }
         
+        #result-screen h2 { font-size: 2rem; color: var(--primary); }
+        #final-time { font-size: 3rem; margin: 20px 0; }
+
+        .start-btn {
+            background: linear-gradient(45deg, var(--primary), var(--secondary));
+            padding: 20px 40px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            border: none;
+            width: 100%;
+        }
+
         /* エフェクト */
-        .damage-pop { position: absolute; color: white; font-weight: bold; pointer-events: none; animation: floatUp 0.8s forwards; }
-        @keyframes floatUp { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-50px); opacity: 0; } }
+        @keyframes correct {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        .correct-anim { animation: correct 0.3s ease; }
     </style>
 </head>
 <body>
 
 <div id="game-container">
-    <div id="player"></div>
-    
-    <div id="ui-layer">
-        <div>HP</div>
-        <div class="hp-bar"><div id="hp-fill"></div></div>
-        <div id="stamina-bar"><div id="stamina-fill"></div></div>
-        <div id="char-info">Character: <span id="char-name">FIRE</span></div>
-        <div id="score">Enemies Defeated: 0</div>
+    <div id="start-screen">
+        <h1 style="font-size: 3rem; margin-bottom: 10px;">WORD<br>DASH</h1>
+        <p>高校1年生レベル / 10問タイムアタック</p>
+        <button class="start-btn" onclick="startGame()">START!</button>
     </div>
 
-    <div class="instructions">
-        WASD: 移動 | 左クリック: 攻撃 | 1, 2: キャラ切替 | Shift: ダッシュ<br>
-        <span style="color: #ff4444;">炎</span> + <span style="color: #4444ff;">水</span> = <strong>蒸発 (ダメージ2倍!)</strong>
+    <div id="quiz-screen" class="hidden">
+        <div class="stats">
+            <div id="progress">1 / 10</div>
+            <div id="combo-display">0 COMBO!</div>
+            <div id="timer">0.00s</div>
+        </div>
+        <div id="word-display">READY?</div>
+        <div class="choices">
+            <button onclick="checkAnswer(0)" id="btn0">Choice 1</button>
+            <button onclick="checkAnswer(1)" id="btn1">Choice 2</button>
+            <button onclick="checkAnswer(2)" id="btn2">Choice 3</button>
+            <button onclick="checkAnswer(3)" id="btn3">Choice 4</button>
+        </div>
+    </div>
+
+    <div id="result-screen" class="hidden">
+        <h2>CLEAR!</h2>
+        <div id="final-time">0.00s</div>
+        <p id="comment"></p>
+        <button class="start-btn" onclick="location.reload()">RETRY</button>
     </div>
 </div>
 
 <script>
-    const playerEl = document.getElementById('player');
-    const hpFill = document.getElementById('hp-fill');
-    const staminaFill = document.getElementById('stamina-fill');
-    const charNameEl = document.getElementById('char-name');
-    const container = document.getElementById('game-container');
+    // 単語リスト（高校1年生レベル）
+    const wordList = [
+        { q: "improve", a: ["向上させる", "証明する", "提供する", "保存する"], c: 0 },
+        { q: "achieve", a: ["信じる", "達成する", "励ます", "無視する"], c: 1 },
+        { q: "environment", a: ["娯楽", "政府", "環境", "実験"], c: 2 },
+        { q: "opportunity", a: ["反対", "準備", "能力", "機会"], c: 3 },
+        { q: "provide", a: ["提供する", "妨げる", "生産する", "減少する"], c: 0 },
+        { q: "experience", a: ["実験", "経験", "表現", "期待"], c: 1 },
+        { q: "describe", a: ["決める", "描写する", "発見する", "頼る"], c: 1 },
+        { q: "influence", a: ["知能", "影響", "自信", "義務"], c: 1 },
+        { q: "reduce", a: ["再利用する", "拒絶する", "減らす", "覚えている"], c: 2 },
+        { q: "various", a: ["貴重な", "深刻な", "多様な", "独特な"], c: 2 },
+        { q: "encourage", a: ["励ます", "驚かせる", "教育する", "不平を言う"], c: 0 },
+        { q: "necessary", a: ["便利な", "必要な", "可能な", "複雑な"], c: 1 },
+        { q: "resource", a: ["結果", "資源", "反応", "責任"], c: 1 },
+        { q: "prevent", a: ["準備する", "防ぐ", "守る", "予測する"], c: 1 },
+        { q: "attitude", a: ["高度", "態度", "魅力", "感謝"], c: 1 }
+    ];
 
-    // ゲーム状態
-    const game = {
-        width: window.innerWidth,
-        height: window.innerHeight,
-        player: { x: 100, y: 100, hp: 100, stamina: 100, speed: 5, type: 'fire', color: '#ff4444' },
-        keys: {},
-        enemies: [],
-        score: 0,
-        lastAttack: 0
-    };
+    let currentQuestions = [];
+    let currentIndex = 0;
+    let startTime;
+    let timerInterval;
+    let combo = 0;
+    const MAX_QUESTIONS = 10;
 
-    // 初期化
-    function init() {
-        updateCharUI();
-        spawnEnemy();
-        setInterval(spawnEnemy, 3000);
-        requestAnimationFrame(gameLoop);
+    function startGame() {
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('quiz-screen').classList.remove('hidden');
+        
+        // 単語をシャッフルして10問選出
+        currentQuestions = [...wordList].sort(() => Math.random() - 0.5).slice(0, MAX_QUESTIONS);
+        currentIndex = 0;
+        combo = 0;
+        
+        startTime = Date.now();
+        timerInterval = setInterval(updateTimer, 10);
+        showQuestion();
     }
 
-    // キー入力検知
-    window.addEventListener('keydown', e => game.keys[e.key.toLowerCase()] = true);
-    window.addEventListener('keyup', e => game.keys[e.key.toLowerCase()] = false);
-    
-    // キャラ切り替え
-    window.addEventListener('keypress', e => {
-        if (e.key === '1') { game.player.type = 'fire'; game.player.color = '#ff4444'; }
-        if (e.key === '2') { game.player.type = 'water'; game.player.color = '#4444ff'; }
-        updateCharUI();
-    });
-
-    // 攻撃
-    window.addEventListener('mousedown', e => {
-        const now = Date.now();
-        if (now - game.lastAttack < 300) return; // クールタイム
-        game.lastAttack = now;
-        performAttack();
-    });
-
-    function updateCharUI() {
-        charNameEl.textContent = game.player.type.toUpperCase();
-        charNameEl.style.color = game.player.color;
-        playerEl.style.backgroundColor = game.player.color;
+    function updateTimer() {
+        const elapsed = (Date.now() - startTime) / 1000;
+        document.getElementById('timer').innerText = elapsed.toFixed(2) + 's';
     }
 
-    function spawnEnemy() {
-        const enemy = {
-            id: Date.now(),
-            x: Math.random() * (game.width - 50),
-            y: Math.random() * (game.height - 50),
-            hp: 50,
-            status: 'none', // 元素付着状態
-            el: document.createElement('div')
-        };
-        enemy.el.className = 'enemy';
-        enemy.el.innerText = 'SLIME';
-        container.appendChild(enemy.el);
-        game.enemies.push(enemy);
-    }
-
-    function performAttack() {
-        game.enemies.forEach(en => {
-            const dx = (game.player.x + 20) - (en.x + 25);
-            const dy = (game.player.y + 20) - (en.y + 25);
-            const dist = Math.sqrt(dx*dx + dy*dy);
-
-            if (dist < 100) { // 射程範囲内
-                let damage = 10;
-                let reaction = false;
-
-                // 元素反応ロジック
-                if (game.player.type === 'fire' && en.status === 'water') {
-                    damage *= 2; // 蒸発
-                    reaction = true;
-                    en.status = 'none';
-                } else if (game.player.type === 'water' && en.status === 'fire') {
-                    damage *= 2; // 蒸発
-                    reaction = true;
-                    en.status = 'none';
-                } else {
-                    en.status = game.player.type;
-                }
-
-                en.hp -= damage;
-                showDamage(en.x, en.y, damage, reaction);
-                
-                // 敵の見た目を更新
-                en.el.style.border = en.status === 'fire' ? '3px solid red' : (en.status === 'water' ? '3px solid blue' : 'none');
-            }
-        });
-    }
-
-    function showDamage(x, y, dmg, isReaction) {
-        const div = document.createElement('div');
-        div.className = 'damage-pop';
-        div.style.left = x + 'px';
-        div.style.top = y + 'px';
-        div.style.fontSize = isReaction ? '24px' : '18px';
-        div.style.color = isReaction ? '#ffeb3b' : 'white';
-        div.textContent = dmg + (isReaction ? '蒸発!' : '');
-        container.appendChild(div);
-        setTimeout(() => div.remove(), 800);
-    }
-
-    function gameLoop() {
-        // 移動ロジック
-        let currentSpeed = game.player.speed;
-        if (game.keys['shift'] && game.player.stamina > 0) {
-            currentSpeed *= 2;
-            game.player.stamina -= 1;
-        } else if (game.player.stamina < 100) {
-            game.player.stamina += 0.5;
+    function showQuestion() {
+        if (currentIndex >= MAX_QUESTIONS) {
+            endGame();
+            return;
         }
 
-        if (game.keys['w']) game.player.y -= currentSpeed;
-        if (game.keys['s']) game.player.y += currentSpeed;
-        if (game.keys['a']) game.player.x -= currentSpeed;
-        if (game.keys['d']) game.player.x += currentSpeed;
-
-        // 描画更新
-        playerEl.style.transform = `translate(${game.player.x}px, ${game.player.y}px)`;
-        staminaFill.style.width = game.player.stamina + '%';
-
-        // 敵の処理
-        game.enemies = game.enemies.filter(en => {
-            if (en.hp <= 0) {
-                en.el.remove();
-                game.score++;
-                document.getElementById('score').innerText = `Enemies Defeated: ${game.score}`;
-                return false;
-            }
-            en.el.style.transform = `translate(${en.x}px, ${en.y}px)`;
-            return true;
-        });
-
-        requestAnimationFrame(gameLoop);
+        const q = currentQuestions[currentIndex];
+        document.getElementById('progress').innerText = `${currentIndex + 1} / ${MAX_QUESTIONS}`;
+        document.getElementById('word-display').innerText = q.q;
+        
+        // 選択肢のセット
+        for (let i = 0; i < 4; i++) {
+            document.getElementById(`btn${i}`).innerText = q.a[i];
+        }
     }
 
-    init();
+    function checkAnswer(idx) {
+        const correctIdx = currentQuestions[currentIndex].c;
+        const display = document.getElementById('word-display');
+        
+        if (idx === correctIdx) {
+            // 正解
+            currentIndex++;
+            combo++;
+            flashBackground(true);
+            showCombo();
+            display.classList.add('correct-anim');
+            setTimeout(() => display.classList.remove('correct-anim'), 300);
+            showQuestion();
+        } else {
+            // 不正解：ペナルティ2秒
+            startTime -= 2000; 
+            combo = 0;
+            showCombo();
+            flashBackground(false);
+            // 視覚的フィードバック
+            const btn = document.getElementById(`btn${idx}`);
+            btn.style.background = "#ff4757";
+            setTimeout(() => btn.style.background = "", 200);
+        }
+    }
+
+    function showCombo() {
+        const el = document.getElementById('combo-display');
+        if (combo > 1) {
+            el.innerText = `${combo} COMBO!`;
+            el.style.opacity = 1;
+            el.style.transform = `scale(${1 + combo * 0.1})`;
+        } else {
+            el.style.opacity = 0;
+        }
+    }
+
+    function flashBackground(isCorrect) {
+        const body = document.body;
+        if (isCorrect) {
+            if (combo > 5) body.style.background = "#2c3e50"; // コンボ中
+            else body.style.background = "#1e272e";
+        } else {
+            body.style.background = "#4b0000";
+        }
+        setTimeout(() => body.style.background = "#1a1a2e", 150);
+    }
+
+    function endGame() {
+        clearInterval(timerInterval);
+        const finalTime = (Date.now() - startTime) / 1000;
+        
+        document.getElementById('quiz-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.remove('hidden');
+        document.getElementById('final-time').innerText = finalTime.toFixed(2) + 's';
+
+        let comment = "";
+        if (finalTime < 10) comment = "神速！英単語マスターです！";
+        else if (finalTime < 15) comment = "速い！かなりの実力者ですね。";
+        else if (finalTime < 25) comment = "ナイス！その調子で頑張ろう。";
+        else comment = "まずは正確に覚えることから始めよう！";
+        
+        document.getElementById('comment').innerText = comment;
+    }
 </script>
 
 </body>
